@@ -93,6 +93,25 @@
 		});
 	}
 
+	/**
+	 * 項目ごとに、その位置が六角形で覆われてから上がるよう待ち時間を決める。
+	 * 先に上がると、まだ地が紙色の所に紙色の文字が出て、半分溶けて見切れたように見える (左にある Works がそうだった)。
+	 * draw() の開き方と同じ式で、項目の左端の部屋が 9 割まで育つ時刻を求める
+	 */
+	function pace() {
+		const far = Math.hypot(innerWidth, innerHeight);
+		for (const row of dialog.querySelectorAll<HTMLElement>('[data-row]')) {
+			if (reduced) {
+				row.style.setProperty('--delay', '0s');
+				continue;
+			}
+			const box = row.getBoundingClientRect();
+			const d = Math.hypot(box.left - innerWidth, box.top + box.height / 2) / far;
+			const covered = (d * 0.55 + 0.45 * 0.44) * 1100;
+			row.style.setProperty('--delay', `${Math.round(covered + 120)}ms`);
+		}
+	}
+
 	let isOpen = false;
 	async function sync(open: boolean) {
 		if (open === isOpen) return;
@@ -102,6 +121,7 @@
 			dialog.show();
 			// 表示した直後の同じフレームで動きを始めると、ブラウザが動きを飛ばすので 2 フレーム待つ
 			await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+			pace();
 			shown = true;
 			const done = animate(true);
 			await tick();
@@ -144,7 +164,7 @@
 	<nav class="nav">
 		<ul>
 			{#each items as item, i (item.label)}
-				<li style:--i={i}>
+				<li data-row>
 					<a href={item.href} onclick={() => (menu.open = false)}>
 						<span class="label">{item.label}</span>
 						<span class="sub">{item.sub}</span>
@@ -152,14 +172,14 @@
 				</li>
 			{/each}
 		</ul>
-		<p class="contacts" style:--i={items.length}>
+		<p class="contacts" data-row>
 			<a href={profile.github} rel="me" aria-label="GitHub"><GithubLogoIcon size="1.5em" aria-hidden="true" /></a>
 			<a href={profile.x} rel="me" aria-label="X (@grdevtom2gramp1)"><XLogoIcon size="1.5em" aria-hidden="true" /></a>
 			<a href="mailto:{profile.email}" aria-label={m.contact_mail({ email: profile.email })}>
 				<EnvelopeSimpleIcon size="1.5em" aria-hidden="true" />
 			</a>
 		</p>
-		<div class="locale" style:--i={items.length + 1}><LocaleSwitch /></div>
+		<div class="locale" data-row><LocaleSwitch /></div>
 	</nav>
 </dialog>
 
@@ -233,14 +253,15 @@
 		gap: 0 1.25rem;
 		color: inherit;
 		text-decoration: none;
-		transform: translateY(110%);
+		/* 行の下の余白 (0.5rem) からはみ出さないよう、余白のぶんも下げて完全に隠す */
+		transform: translateY(calc(100% + 0.75rem));
 		transition: transform 0.5s cubic-bezier(0.7, 0, 0.84, 0);
 	}
 
 	.shown .nav li a,
 	.shown .contacts a {
 		transform: none;
-		transition: transform var(--duration-mid) var(--ease-out) calc(0.45s + var(--i) * 0.09s);
+		transition: transform var(--duration-mid) var(--ease-out) var(--delay, 0.45s);
 	}
 
 	.label {
@@ -283,13 +304,13 @@
 	}
 
 	.locale :global(.locales) {
-		transform: translateY(110%);
+		transform: translateY(calc(100% + 0.75rem));
 		transition: transform 0.5s cubic-bezier(0.7, 0, 0.84, 0);
 	}
 
 	.shown .locale :global(.locales) {
 		transform: none;
-		transition: transform var(--duration-mid) var(--ease-out) calc(0.45s + var(--i) * 0.09s);
+		transition: transform var(--duration-mid) var(--ease-out) var(--delay, 0.45s);
 	}
 
 	.nav a:focus-visible {
