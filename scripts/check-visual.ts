@@ -6,6 +6,7 @@
 //   - PC とスマホ、ライトとダークの全組み合わせで、横スクロールが出ない・ページのエラーが出ない
 //   - ヘッダーは透明のまま、下へ読むと上へ隠れ、上へ戻ると出てくる (見出しの上に文字が重なったままにならない)
 //   - メニューが開き、本文が操作できなくなり、Esc で閉じ、フォーカスが開いたボタンに戻る
+//   - 蜂がまだ訪れていない作品の部屋には蜜が見えない
 //   - 作品一覧まで読み進めると作品の部屋が開き、3D の蜂が訪れてヘッダーの蜂の巣に蜜がたまる
 //   - トップでたまった蜜が /world に引き継がれ、ヘッダーの蜂の巣に出る
 //   - 動きを減らす設定では、出てくる動きがなく、読む位置に来た部屋はすぐ蜜がたまった扱いになる
@@ -128,6 +129,14 @@ try {
 		await page.goto(base + '/', { waitUntil: 'networkidle' });
 		const comb = page.locator('.comb');
 		if ((await comb.getAttribute('aria-label')) !== '0 / 7 作品に蜂が立ち寄った') fail(`${name}: 蜂の巣の初期表示が想定外 (${await comb.getAttribute('aria-label')})`);
+		// 蜂がまだ訪れていない部屋では、蜜 (波の山まで含めた層) が器の下の頂点より下にあり、どこにも見えない
+		const leaks = await page.evaluate(() =>
+			[...document.querySelectorAll('#works .cell:not(.visited)')].filter((cell) => {
+				const vessel = cell.querySelector('.vessel')!.getBoundingClientRect();
+				return cell.querySelector('.honey')!.getBoundingClientRect().top < vessel.bottom - 0.5;
+			}).length
+		);
+		if (leaks > 0) fail(`${name}: 蜜のない部屋 ${leaks} か所で蜜が器の中に見える`);
 		await page.evaluate(() => document.getElementById('works')!.scrollIntoView());
 		try {
 			await page.waitForFunction(() => document.querySelector('#works .cell')?.classList.contains('visited'), null, { timeout: 10000 });
