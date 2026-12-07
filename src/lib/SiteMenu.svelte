@@ -2,6 +2,7 @@
 	全画面メニュー。開閉はヘッダーのボタンが menu.open を切り替えて行う。
 	  開く   ボタンのある右上から、墨 (ダークでは蜜) の六角形が順に敷き詰まって画面を覆い、項目が下から上がる (1.1 秒)
 	  閉じる 項目が先に下へ沈み、遠い部屋から六角形が畳まれる
+	  2D と 3D をまたぐ移動では畳まずにすぐ閉じ、画面の切り替え (motion/passage.ts) に任せる
 	蜂がメニューの上を飛べるよう、<dialog> は show() で開く (showModal の最前面には他の要素を重ねられない)。
 	その代わり、開いている間は本文を inert にし (+layout)、Esc で閉じ、閉じたら開いたボタンへ焦点を戻す。
 	動きを減らす設定では、敷き詰めと時間差をなくして一度に出す。
@@ -11,7 +12,7 @@
 	import GithubLogoIcon from 'phosphor-svelte/lib/GithubLogoIcon';
 	import XLogoIcon from 'phosphor-svelte/lib/XLogoIcon';
 	import EnvelopeSimpleIcon from 'phosphor-svelte/lib/EnvelopeSimpleIcon';
-	import { menu } from './menu.svelte';
+	import { menu, provideCloseNow } from './menu.svelte';
 	import LocaleSwitch from './i18n/LocaleSwitch.svelte';
 	import { profile } from './profile';
 	import { m } from './paraglide/messages';
@@ -73,7 +74,10 @@
 		}
 	}
 
-	function animate(opening: boolean) {
+	/** 開け閉めの回。すぐ閉じる (closeNow) と進み、途中だった動きはそこで止まって後始末をしない */
+	let run = 0;
+
+	function animate(opening: boolean, id: number) {
 		return new Promise<void>((resolve) => {
 			if (reduced) {
 				draw(1, opening);
@@ -84,6 +88,7 @@
 			// 閉じるときは項目が沈みきるのを待ってから畳む
 			const wait = opening ? 0 : 380;
 			const frame = (now: number) => {
+				if (id !== run) return resolve();
 				const progress = Math.max(0, (now - start - wait) / length);
 				draw(progress, opening);
 				if (progress < 1) requestAnimationFrame(frame);
@@ -116,26 +121,43 @@
 	async function sync(open: boolean) {
 		if (open === isOpen) return;
 		isOpen = open;
+		const id = ++run;
 		menu.moving = true;
 		if (open) {
 			dialog.show();
 			// 表示した直後の同じフレームで動きを始めると、ブラウザが動きを飛ばすので 2 フレーム待つ
 			await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+			if (id !== run) return;
 			pace();
 			shown = true;
-			const done = animate(true);
+			const done = animate(true, id);
 			await tick();
+			if (id !== run) return;
 			dialog.querySelector('a')?.focus({ preventScroll: true });
 			await done;
 		} else {
 			shown = false;
-			await animate(false);
+			await animate(false, id);
+			if (id !== run) return;
 			dialog.close();
 			document.getElementById('menu-button')?.focus({ preventScroll: true });
 		}
+		if (id !== run) return;
 		menu.moving = false;
 		// 動きの途中で切り替えられていたら、最後の状態に合わせ直す
 		if (menu.open !== isOpen) sync(menu.open);
+	}
+
+	/** 畳む動きなしですぐ閉じる (menu.svelte.ts の closeMenuNow)。焦点は戻さず、ページの移動に任せる */
+	function closeNow() {
+		if (!dialog.open) return;
+		run++;
+		isOpen = false;
+		menu.open = false;
+		menu.moving = false;
+		shown = false;
+		context?.clearRect(0, 0, innerWidth, innerHeight);
+		dialog.close();
 	}
 
 	$effect(() => {
@@ -152,9 +174,11 @@
 		};
 		addEventListener('resize', layout);
 		addEventListener('keydown', onKey);
+		const release = provideCloseNow(closeNow);
 		return () => {
 			removeEventListener('resize', layout);
 			removeEventListener('keydown', onKey);
+			release();
 		};
 	});
 </script>

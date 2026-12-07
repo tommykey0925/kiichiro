@@ -10,6 +10,8 @@
 	import { m } from '$lib/paraglide/messages';
 	import { localizeHref } from '$lib/paraglide/runtime';
 	import { forage } from '$lib/forage/state.svelte';
+	import Loading from '$lib/brand/Loading.svelte';
+	import { passed } from '$lib/motion/passage';
 
 	let canvas: HTMLCanvasElement;
 	let near = $state<Work | null>(null);
@@ -21,7 +23,12 @@
 	});
 	let stick = $state<{ x: number; y: number } | null>(null);
 	let error = $state<string | null>(null);
-	let loading = $state(true);
+	/** 読み込み画面の部屋にたまった蜜の高さ。始めた・three.js が届いた・3D を描き始めた、の 3 段で上がる */
+	let progress = $state(0.15);
+	/** 3D を描き始め、2D からの切り替えも終わった。読み込み画面の部屋が開く */
+	let ready = $state(false);
+	/** 読み込み画面が開ききり、3D だけになった */
+	let shown = $state(false);
 
 	onMount(() => {
 		const previousOverflow = document.body.style.overflow;
@@ -45,6 +52,7 @@
 
 		import('$lib/world/World')
 			.then(async ({ createWorld }) => {
+				progress = 0.6;
 				const world = await createWorld(canvas, works, (work) => (near = work), {
 					visited: forage.visited,
 					onVisit: (id) => forage.visit(id)
@@ -57,7 +65,10 @@
 					stopTheme();
 					world.dispose();
 				};
-				loading = false;
+				progress = 1;
+				// 2D から切り替えてきたときは、部屋が画面いっぱいに広がりきってから開く (同じ動きを 2 つ重ねない)
+				await passed();
+				if (!disposed) ready = true;
 			})
 			.catch(() => {
 				fail(m.world_load_failed());
@@ -97,8 +108,8 @@
 
 <canvas bind:this={canvas}></canvas>
 
-{#if loading && !error}
-	<p class="loading">{m.world_loading()}</p>
+{#if !shown && !error}
+	<Loading level={progress} open={ready} label={m.world_loading()} onopened={() => (shown = true)} />
 {/if}
 
 {#if error}
@@ -110,7 +121,7 @@
 
 <a class="exit" href={localizeHref('/')}>{m.world_exit()}</a>
 
-{#if !error && !loading}
+{#if !error && shown}
 	<p class="hint">{m.world_hint()}</p>
 {/if}
 
@@ -152,19 +163,22 @@
 	</aside>
 {/if}
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<div
-	class="pad"
-	onpointerdown={(e) => {
-		e.currentTarget.setPointerCapture(e.pointerId);
-		drive(e, e.currentTarget);
-	}}
-	onpointermove={(e) => stick && drive(e, e.currentTarget)}
-	onpointerup={(e) => release(e, e.currentTarget)}
-	onpointercancel={(e) => release(e, e.currentTarget)}
->
-	<span class="knob" style:translate="{(stick?.x ?? 0) * 26}px {(stick?.y ?? 0) * 26}px"></span>
-</div>
+<!-- 操作パッドは 3D が見えてから出す (読み込み画面の巣の上には置かない) -->
+{#if shown}
+	<!-- svelte-ignore a11y_no_static_element_interactions -->
+	<div
+		class="pad"
+		onpointerdown={(e) => {
+			e.currentTarget.setPointerCapture(e.pointerId);
+			drive(e, e.currentTarget);
+		}}
+		onpointermove={(e) => stick && drive(e, e.currentTarget)}
+		onpointerup={(e) => release(e, e.currentTarget)}
+		onpointercancel={(e) => release(e, e.currentTarget)}
+	>
+		<span class="knob" style:translate="{(stick?.x ?? 0) * 26}px {(stick?.y ?? 0) * 26}px"></span>
+	</div>
+{/if}
 
 <style>
 	canvas {
@@ -274,16 +288,6 @@
 	.links .pill {
 		padding: 0.35rem 0.85rem;
 		font-size: var(--font-size-14);
-	}
-
-	.loading {
-		position: fixed;
-		inset: 0;
-		display: grid;
-		place-content: center;
-		margin: 0;
-		background: var(--bg);
-		color: var(--muted);
 	}
 
 	.unsupported {

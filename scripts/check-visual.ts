@@ -9,7 +9,10 @@
 //   - 蜂がまだ訪れていない作品の部屋には蜜が見えない
 //   - 作品一覧まで読み進めると作品の部屋が開き、3D の蜂が訪れてヘッダーの蜂の巣に蜜がたまる
 //   - トップでたまった蜜が /world に引き継がれ、ヘッダーの蜂の巣に出る
-//   - 動きを減らす設定では、出てくる動きがなく、読む位置に来た部屋はすぐ蜜がたまった扱いになる
+//   - 2D と 3D の切り替え: トップ ⇄ /world は巣の部屋が広がる切り替え (View Transition) を通り、
+//     /world の読み込み画面は切り替えが終わってから 3D へ開く。メニューから移るとメニューは畳まずに閉じる
+//   - 動きを減らす設定では、出てくる動きがなく、読む位置に来た部屋はすぐ蜜がたまった扱いになる。
+//     2D と 3D は切り替えの動きなしで移り、読み込み画面は開く動きなしで 3D になる
 
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
@@ -46,6 +49,40 @@ const browser = await chromium.launch({
 function watchErrors(page: Page, label: string) {
 	page.on('pageerror', (error) => fail(`${label}: ページのエラー ${error.message}`));
 	page.on('console', (message) => message.type() === 'error' && fail(`${label}: console.error ${message.text()}`));
+}
+
+/**
+ * 2D と 3D の切り替えと、/world の読み込み画面の移り変わりを、起きた順に記録する (ページの中の window.__passage)。
+ * クライアント側の移動ではページが読み直されないので、記録は移動の後も残る
+ */
+async function recordPassage(page: Page) {
+	await page.evaluate(() => {
+		const events: string[] = [];
+		(window as unknown as { __passage: string[] }).__passage = events;
+		let last = '';
+		new MutationObserver(() => {
+			const state = [
+				document.documentElement.hasAttribute('data-passage') ? 'passage' : '',
+				document.querySelector('.loading') ? 'loading' : '',
+				document.querySelector('.loading.opening') ? 'opening' : '',
+				document.querySelector<HTMLDialogElement>('dialog.menu')?.open ? 'menu' : ''
+			]
+				.filter(Boolean)
+				.join('+');
+			if (state !== last) events.push((last = state || 'idle'));
+		}).observe(document.documentElement, { attributes: true, childList: true, subtree: true });
+	});
+}
+
+const passageEvents = (page: Page) => page.evaluate(() => (window as unknown as { __passage: string[] }).__passage);
+
+/** 読み込み画面が消えて 3D だけになるまで待つ (swiftshader の 3D は遅いので長めに待つ) */
+async function waitForWorld(page: Page, label: string) {
+	try {
+		await page.waitForFunction(() => location.pathname.endsWith('/world') && !document.querySelector('.loading') && !!document.querySelector('.hint, .unsupported'), null, { timeout: 20000 });
+	} catch {
+		fail(`${label}: 20 秒以内に読み込み画面が 3D へ開かない`);
+	}
 }
 
 try {
@@ -152,6 +189,48 @@ try {
 		await context.close();
 	}
 
+	// 2D と 3D の切り替え: トップ → /world → トップ、メニューから /world
+	for (const [name, options] of Object.entries(viewports)) {
+		const context = await browser.newContext(options);
+		const page = await context.newPage();
+		watchErrors(page, `${name} 切り替え`);
+		await page.goto(base + '/', { waitUntil: 'networkidle' });
+		await recordPassage(page);
+		await page.locator('.hero a[href="/world"]').click();
+		await waitForWorld(page, `${name} トップ → /world`);
+		const toWorld = await passageEvents(page);
+		// 部屋が広がる切り替えを通り、読み込み画面はその後に開く (切り替えの途中で 3D を開かない)
+		const passing = toWorld.findIndex((e) => e.startsWith('passage'));
+		const opening = toWorld.findIndex((e) => e.includes('opening'));
+		if (passing < 0) fail(`${name}: トップから /world へ巣の部屋の切り替えを通らない (${toWorld.join(' → ')})`);
+		if (opening < 0) fail(`${name}: /world の読み込み画面が部屋の広がる動きで開かない (${toWorld.join(' → ')})`);
+		if (toWorld.some((e) => e.includes('opening') && e.includes('passage')))
+			fail(`${name}: 切り替えの途中で読み込み画面が開き始める (${toWorld.join(' → ')})`);
+
+		await recordPassage(page);
+		await page.locator('a.exit').click();
+		try {
+			await page.waitForFunction(() => location.pathname === '/' && !document.documentElement.hasAttribute('data-passage'), null, { timeout: 5000 });
+		} catch {
+			fail(`${name}: /world からトップへの切り替えが 5 秒以内に終わらない`);
+		}
+		const toTop = await passageEvents(page);
+		if (!toTop.some((e) => e.startsWith('passage'))) fail(`${name}: /world からトップへ巣の部屋の切り替えを通らない (${toTop.join(' → ')})`);
+
+		// メニューから /world へ: 前の画面 (開いたメニュー) を写した後、新しい画面ではメニューが閉じている
+		await page.locator('#menu-button').click();
+		await page.waitForTimeout(1500);
+		await recordPassage(page);
+		await page.locator('#site-menu a[href="/world"]').click();
+		await waitForWorld(page, `${name} メニュー → /world`);
+		const fromMenu = await passageEvents(page);
+		if (fromMenu.some((e) => e.includes('loading') && e.includes('menu')))
+			fail(`${name}: メニューから /world へ移った後もメニューが開いたまま (${fromMenu.join(' → ')})`);
+		if ((await page.locator('#menu-button').getAttribute('aria-expanded')) !== 'false') fail(`${name}: メニューから /world へ移った後、aria-expanded が false に戻らない`);
+		if (await page.locator('.page').evaluate((el) => (el as HTMLElement).inert)) fail(`${name}: メニューから /world へ移った後も本文が操作できない`);
+		await context.close();
+	}
+
 	// 動きを減らす設定
 	{
 		const context = await browser.newContext({ ...viewports.pc, reducedMotion: 'reduce' });
@@ -165,6 +244,14 @@ try {
 		await page.waitForTimeout(300);
 		const first = await page.locator('#works .cell').first().getAttribute('class');
 		if (!first?.includes('open') || !first.includes('visited')) fail(`動きを減らす設定: 最初の作品の部屋に蜜がたまった扱いにならない (${first})`);
+		// 2D と 3D は切り替えの動きなしで移り、読み込み画面は開く動きなしで 3D になる
+		await page.evaluate(() => scrollTo(0, 0));
+		await recordPassage(page);
+		await page.locator('.hero a[href="/world"]').click();
+		await waitForWorld(page, '動きを減らす設定 トップ → /world');
+		const events = await passageEvents(page);
+		if (events.some((e) => e.startsWith('passage'))) fail(`動きを減らす設定: 2D と 3D の切り替えに動きが付く (${events.join(' → ')})`);
+		if (events.some((e) => e.includes('opening'))) fail(`動きを減らす設定: 読み込み画面が広がる動きで開く (${events.join(' → ')})`);
 		await context.close();
 	}
 } finally {
@@ -176,4 +263,4 @@ if (failures.length > 0) {
 	console.error(failures.map((f) => `NG ${f}`).join('\n'));
 	process.exit(1);
 }
-console.log(`visual ok: ${Object.keys(viewports).length * 2 * paths.length} pages, header, menu, bee, reduced motion`);
+console.log(`visual ok: ${Object.keys(viewports).length * 2 * paths.length} pages, header, menu, bee, 2D/3D passage, reduced motion`);

@@ -147,3 +147,71 @@ body {
 		background: var(--color-neutral-opacity-gray-100);
 	}
 }
+
+/*
+ * 画面の真ん中の巣の部屋。頂点が上下の六角形で、中心から頂点までの長さが --r (大きさは brand.css の --hex-*)。
+ *   .hex-hole  画面いっぱいの面に、部屋の形の穴をあける (/world の読み込み画面が 3D へ開くとき)
+ * 下の 2D と 3D の切り替えも同じ六角形の式を使う。擬似要素はクラスと 1 つの規則にまとめられないので、式を 2 か所に書いてある
+ *
+ *          ▲         頂点は中心から上下に --r、左右の辺は中心から --r × √3/2
+ *        ╱   ╲
+ *       │  ●  │
+ *        ╲   ╱
+ *          ▼
+ */
+.hex-hole {
+	clip-path: polygon(
+		evenodd,
+		0 0,
+		100% 0,
+		100% 100%,
+		0 100%,
+		0 0,
+		50% calc(50% - var(--r)),
+		calc(50% + var(--r) * 0.8660254) calc(50% - var(--r) * 0.5),
+		calc(50% + var(--r) * 0.8660254) calc(50% + var(--r) * 0.5),
+		50% calc(50% + var(--r)),
+		calc(50% - var(--r) * 0.8660254) calc(50% + var(--r) * 0.5),
+		calc(50% - var(--r) * 0.8660254) calc(50% - var(--r) * 0.5),
+		50% calc(50% - var(--r))
+	);
+}
+
+/*
+ * 2D と 3D の切り替え (motion/passage.ts)。前の画面は止めたまま、その上に切り替え先の画面を部屋の形で重ねる。
+ * 部屋は弾んで開き (--ease-spring)、一呼吸おいて画面いっぱいまで広がる (--ease-out)。全体で --duration-slow
+ */
+@keyframes hex-pass {
+	0% {
+		--hex: 0px;
+		animation-timing-function: var(--ease-spring);
+	}
+	40%,
+	46% {
+		--hex: var(--hex-cell);
+		animation-timing-function: var(--ease-out);
+	}
+	100% {
+		--hex: var(--hex-reach);
+	}
+}
+
+/* 前の画面: 写したまま動かさない。切り替え先の画面が上に重なって隠していく */
+:root[data-passage]::view-transition-old(root) {
+	animation: none;
+	mix-blend-mode: normal;
+}
+
+/* 切り替え先の画面: 部屋の形だけを見せる (.hex-hole の穴と同じ式) */
+:root[data-passage]::view-transition-new(root) {
+	animation: hex-pass var(--duration-slow) linear both;
+	mix-blend-mode: normal;
+	clip-path: polygon(
+		50% calc(50% - var(--hex)),
+		calc(50% + var(--hex) * 0.8660254) calc(50% - var(--hex) * 0.5),
+		calc(50% + var(--hex) * 0.8660254) calc(50% + var(--hex) * 0.5),
+		50% calc(50% + var(--hex)),
+		calc(50% - var(--hex) * 0.8660254) calc(50% + var(--hex) * 0.5),
+		calc(50% - var(--hex) * 0.8660254) calc(50% - var(--hex) * 0.5)
+	);
+}

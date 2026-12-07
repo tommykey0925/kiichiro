@@ -41,6 +41,23 @@
 	 */
 	--ease-viscous: cubic-bezier(0.62, 0, 0.18, 1);
 	--duration-fill: 2.4s;
+
+	/*
+	 * 画面の真ん中の巣の部屋。2D と 3D を切り替えるとき (motion/passage.ts) と /world の読み込み画面 (brand/Loading.svelte) が使う。
+	 * 部屋は頂点が上下の六角形で、大きさは中心から頂点までの長さで表す。
+	 *   --hex-cell   部屋 (蜜の入る器) の大きさ。切り替え先の画面はまずこの大きさで覗く
+	 *   --hex-reach  画面の四隅まで覆う大きさ。幅 w・高さ h の画面を覆うには、
+	 *                w/√3 (左右の辺が画面の端に届く) と h/2 + w/(2√3) (斜めの辺が四隅に届く) の両方以上いる
+	 */
+	--hex-cell: clamp(3.75rem, 14vmin, 6.5rem);
+	--hex-reach: calc(max(57.8vw, 50vh + 28.9vw) + 2px);
+}
+
+/* 部屋の大きさを動かすための変数 (--hex-cell から --hex-reach へ広げる)。長さとして登録すると、途中の値をなめらかに補える */
+@property --hex {
+	syntax: '<length>';
+	inherits: true;
+	initial-value: 0px;
 }
 
 :root[data-theme="dark"] {
