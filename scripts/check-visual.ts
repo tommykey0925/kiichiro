@@ -14,11 +14,12 @@
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 import { chromium, devices, type BrowserContextOptions, type Page } from 'playwright-core';
+import { works } from '../src/lib/works.ts';
 
 const root = resolve(import.meta.dirname, '..');
 const port = 4317;
 const base = `http://localhost:${port}`;
-const paths = ['/', '/en', '/works/hapax', '/en/works/ahab', '/world'];
+const paths = ['/', '/en', '/works/lav', '/en/works/lav', '/works/hapax', '/en/works/ahab', '/world'];
 
 const { defaultBrowserType: _, ...phone } = devices['iPhone 13'];
 const viewports: Record<string, BrowserContextOptions> = {
@@ -128,7 +129,8 @@ try {
 		watchErrors(page, `${name} 蜂`);
 		await page.goto(base + '/', { waitUntil: 'networkidle' });
 		const comb = page.locator('.comb');
-		if ((await comb.getAttribute('aria-label')) !== '0 / 7 作品に蜂が立ち寄った') fail(`${name}: 蜂の巣の初期表示が想定外 (${await comb.getAttribute('aria-label')})`);
+		const progress = (visited: number) => `${visited} / ${works.length} 作品に蜂が立ち寄った`;
+		if ((await comb.getAttribute('aria-label')) !== progress(0)) fail(`${name}: 蜂の巣の初期表示が想定外 (${await comb.getAttribute('aria-label')})`);
 		// 蜂がまだ訪れていない部屋では、蜜 (波の山まで含めた層) が器の下の頂点より下にあり、どこにも見えない
 		const leaks = await page.evaluate(() =>
 			[...document.querySelectorAll('#works .cell:not(.visited)')].filter((cell) => {
@@ -144,7 +146,7 @@ try {
 			fail(`${name}: 10 秒以内に蜂が最初の作品の部屋を訪れない`);
 		}
 		const label = await comb.getAttribute('aria-label');
-		if (!label?.startsWith('1 / 7') && !label?.startsWith('2 / 7')) fail(`${name}: 蜂の巣に蜜がたまらない (${label})`);
+		if (label !== progress(1) && label !== progress(2)) fail(`${name}: 蜂の巣に蜜がたまらない (${label})`);
 		// 同じタブで /world へ移っても、たまった蜜はそのまま
 		await page.goto(base + '/world', { waitUntil: 'networkidle' });
 		const carried = await page.locator('.comb').getAttribute('aria-label').catch(() => null);
