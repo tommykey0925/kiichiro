@@ -23,7 +23,7 @@ export const works = (
         "ja": "hapaxは文中に1度だけ出る単語を表す言葉ですけどネーミングしくりました。ただのファイル共有サービス。よくあるやつ。",
         "en": "A hapax is a word that shows up exactly once in a text. Yeah, I fucked up the name. It's just a file-sharing service. Nothing special."
       },
-      "tech": ["TypeScript", "React", { "ja": "デジタル庁デザインシステム", "en": "Digital Agency Design System" }, "Hono", "Lambda", "DynamoDB", "S3", "EventBridge Scheduler", "Web Crypto API", "Terraform", "GitHub Actions", "Vitest", "Playwright"],
+      "tech": ["TypeScript", "React", "lav", "Hono", "Lambda", "DynamoDB", "S3", "EventBridge Scheduler", "Web Crypto API", "Terraform", "GitHub Actions", "Vitest", "Playwright"],
       "repo": "https://github.com/gakushu-lab/hapax",
       "liveUrl": "https://hapax.tom.gakushu.now/",
       "pitch": {
@@ -40,7 +40,7 @@ export const works = (
         "ja": "Ahab船長ですね。銛で白鯨を狩ったっていう。dockerの状態をdockerで見せようという変な取り組み。ぶっちゃけdocker desktop下位互換",
         "en": "Captain Ahab, the guy who went after the white whale with a harpoon. A weird attempt to show Docker's state using Docker. Honestly, a shittier Docker Desktop."
       },
-      "tech": [{ "ja": "Go 1.27 (標準ライブラリのみ)", "en": "Go 1.27 (standard library only)" }, "Docker Engine API", "Server-Sent Events", "Vanilla JS", "Mermaid", { "ja": "デジタル庁デザインシステム", "en": "Digital Agency Design System" }, "Docker (scratch)", "GHCR", "GitHub Actions"],
+      "tech": [{ "ja": "Go 1.27 (標準ライブラリのみ)", "en": "Go 1.27 (standard library only)" }, "Docker Engine API", "Server-Sent Events", "Vanilla JS", "Mermaid", "lav", "Docker (scratch)", "GHCR", "GitHub Actions"],
       "repo": "https://github.com/tommykey-apps/ahab",
       "pitch": {
         "ja": "dockerの状態をdockerで見せようという変な取り組み。ぶっちゃけdocker desktop下位互換どす。Goにハマってた時のですね。goといえばdockerという安直なあれです。frontはめんどかったんでAIにvanilaJSで書かせてますですハイ",
@@ -56,7 +56,7 @@ export const works = (
         "ja": "ヒンディー語で網、ネットワークを意味します。ネットワークの勉強してる時にイメージしやすいように作りました。",
         "en": "Hindi for net, as in network. Built it so I could actually picture networks while studying them."
       },
-      "tech": ["Go 1.27", "hynt", "Mermaid", "GoReleaser", "GitHub Actions"],
+      "tech": ["Go 1.27", "hynt", "Mermaid", "lav", "GoReleaser", "GitHub Actions"],
       "repo": "https://github.com/tommykey-apps/sanjal",
       "pitch": {
         "ja": "ネットワークの勉強してる時にイメージしやすいように作りました。ネットワークの可視化かなできるの。Go書くのに飽きてAIに作らせたからか、全然思い入れがない。",
@@ -82,7 +82,7 @@ export const works = (
         "ja": "サイニス、何かの言葉で燃やすですね。hapaxの文字だけ版ですわ。仕事でパスワード交換する時用すね",
         "en": "Cinis. Means burning in some language or whatever. Basically hapax, but text only. For swapping passwords at work."
       },
-      "tech": ["PHP 8.4", "Laravel 13", "Bref v3", "Lambda (arm64)", "DynamoDB", "SvelteKit 2", "Svelte 5", "Tailwind CSS v4", { "ja": "デジタル庁デザインシステム", "en": "Digital Agency Design System" }, "WebCrypto API", "Terraform", "GitHub Actions", "Playwright", "CloudFront"],
+      "tech": ["PHP 8.4", "Laravel 13", "Bref v3", "Lambda (arm64)", "DynamoDB", "SvelteKit 2", "Svelte 5", "Tailwind CSS v4", "lav", "WebCrypto API", "Terraform", "GitHub Actions", "Playwright", "CloudFront"],
       "repo": "https://github.com/tommykey-apps/cinis",
       "liveUrl": "https://cinis.tommykeyapp.com/",
       "spot": { "index": 4, "color": "#d9855f" }
