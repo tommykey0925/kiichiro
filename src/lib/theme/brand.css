@@ -13,6 +13,8 @@
 
 :root {
 	--brand-paper: #f5eedd;
+	/* 不透明度 72% の言語リンクでも、ライトで黒の上は 4.79:1、ダークで白の上は 4.73:1 */
+	--brand-acrylic: color-mix(in srgb, var(--brand-paper) 76%, transparent);
 	/* 巣の部屋の中など、紙より一段濃い面 */
 	--brand-paper-2: #ece2c8;
 	--brand-surface: #fffaf0;
