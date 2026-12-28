@@ -1,5 +1,5 @@
 <!--
-	ヘッダー。透明のまま本文の上に重ねる。
+	ヘッダー。半透明の紙色を重ね、背後の本文をぼかす。
 	読み進めたぶんだけページと一緒に上へずれて消え、戻ったぶんだけ降りてくる。途中で止まったら近いほうへゆっくり収まる。
 	一番上の近く・メニューを開いているとき・ヘッダーに焦点があるときは出したまま。
 -->
@@ -105,6 +105,29 @@
 		color: var(--ink);
 		pointer-events: none;
 		transition: color 0.4s var(--ease-out);
+	}
+
+	/* メニューの開閉中は六角形がそのまま見えるようにする */
+	.site-header:not(.over-menu) {
+		background-color: var(--brand-paper);
+	}
+
+	/* 半透明の面では言語名を薄くせず、選択中の言語は下線で示す */
+	.site-header:not(.over-menu) :global(.locales a) {
+		opacity: 1;
+	}
+
+	@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+		@media not all and (prefers-reduced-transparency: reduce) {
+			.site-header:not(.over-menu) {
+				background-color: var(--brand-acrylic);
+				text-shadow:
+					0 0 2px var(--brand-paper),
+					0 0 4px var(--brand-paper);
+				-webkit-backdrop-filter: blur(16px) saturate(140%);
+				backdrop-filter: blur(16px) saturate(140%);
+			}
+		}
 	}
 
 	.site-header > * {

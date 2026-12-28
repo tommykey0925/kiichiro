@@ -4,7 +4,7 @@
 //
 // 検査すること
 //   - PC とスマホ、ライトとダークの全組み合わせで、横スクロールが出ない・ページのエラーが出ない
-//   - ヘッダーは透明のまま、下へ読むと上へ隠れ、上へ戻ると出てくる (見出しの上に文字が重なったままにならない)
+//   - ヘッダーは背後をぼかし、下へ読むと上へ隠れ、上へ戻ると出てくる
 //   - メニューが開き、本文が操作できなくなり、Esc で閉じ、フォーカスが開いたボタンに戻る
 //   - 蜂がまだ訪れていない作品の部屋には蜜が見えない
 //   - 作品一覧まで読み進めると作品の部屋が開き、3D の蜂が訪れてヘッダーの蜂の巣に蜜がたまる
@@ -66,6 +66,23 @@ try {
 				}));
 				if (layout.overflow > 0) fail(`${label}: 横スクロールが ${layout.overflow}px 出る`);
 				if (!layout.header) fail(`${label}: ヘッダーがない`);
+				else if (path === '/') {
+					const acrylic = await page.locator('.site-header').evaluate((el) => {
+						const style = getComputedStyle(el);
+						const ctx = document.createElement('canvas').getContext('2d')!;
+						ctx.fillStyle = style.backgroundColor;
+						ctx.fillRect(0, 0, 1, 1);
+						const alpha = ctx.getImageData(0, 0, 1, 1).data[3];
+						return {
+							transparency: Math.round((1 - alpha / 255) * 100),
+							blur: style.backdropFilter.includes('blur('),
+							line: style.boxShadow !== 'none' || style.borderBottomWidth !== '0px'
+						};
+					});
+					if (acrylic.transparency !== 72) fail(`${label}: ヘッダーの透明度が ${acrylic.transparency}%`);
+					if (!acrylic.blur) fail(`${label}: ヘッダーのぼかしがない`);
+					if (acrylic.line) fail(`${label}: ヘッダーの下端に線がある`);
+				}
 				page.removeAllListeners('pageerror');
 				page.removeAllListeners('console');
 			}
