@@ -29,13 +29,15 @@ jobs:
   compare-webkit:
     runs-on: macos-latest
     timeout-minutes: 12
-    strategy:
-      matrix:
-        version: [before, after]
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ matrix.version == 'before' && github.event.pull_request.base.sha || github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
           persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
@@ -44,9 +46,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm exec playwright-core install webkit
+      - run: pnpm install --frozen-lockfile && pnpm build
+        working-directory: baseline
       - run: |
-          node --input-type=module <<'JS'
+          swift -e 'import CoreGraphics; print(CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) != nil)'
+          for dir in baseline .; do
+          (cd "$dir" && node --input-type=module <<'JS'
           import { webkit, devices } from 'playwright-core';
+          import { execFileSync } from 'node:child_process';
           import { preview } from 'vite';
           const server = await preview({preview: {host:'127.0.0.1', port:4391, strictPort:true}});
           const browser = await webkit.launch({headless:false});
@@ -65,6 +72,16 @@ jobs:
                 const s=getComputedStyle(el); return [scrollY, s.backgroundColor, s.backdropFilter];
               }));
               await page.screenshot({path:`images/${colorScheme}.png`,clip:{x:0,y:0,width:390,height:184}});
+              await page.bringToFront();
+              await page.waitForTimeout(600);
+              const ids = execFileSync('swift',['-e',`import CoreGraphics
+              import Foundation
+              let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as! [[String: Any]]
+              for w in windows where w["kCGWindowLayer"] as? Int == 0 {
+                let owner = w["kCGWindowOwnerName"] as? String ?? ""
+                if owner.contains("Playwright") || owner.contains("MiniBrowser") { print(w["kCGWindowNumber"] as! Int) }
+              }`],{encoding:'utf8'}).match(/\d+/g) ?? [];
+              for(const id of ids) execFileSync('screencapture',['-x','-o','-l',id,`images/${colorScheme}-window-${id}.png`]);
               await page.close();
             }
           } finally {
@@ -72,8 +89,13 @@ jobs:
             await server.close();
           }
           JS
+          )
+          done
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
-          name: mac-${{ matrix.version }}
-          path: images/*.png
+          name: mac-windows
+          path: |
+            images/*.png
+            baseline/images/*.png
           retention-days: 3
