@@ -73,9 +73,15 @@ try {
 						ctx.fillStyle = style.backgroundColor;
 						ctx.fillRect(0, 0, 1, 1);
 						const alpha = ctx.getImageData(0, 0, 1, 1).data[3];
-						return alpha > 0 && alpha < 255 && style.backdropFilter.includes('blur(');
+						return {
+							opacity: alpha / 255,
+							blur: style.backdropFilter.includes('blur('),
+							line: style.boxShadow !== 'none' || style.borderBottomWidth !== '0px'
+						};
 					});
-					if (!acrylic) fail(`${label}: ヘッダーの半透明の背景かぼかしがない`);
+					if (acrylic.opacity <= 0 || acrylic.opacity > 0.65) fail(`${label}: ヘッダーの不透明度 ${acrylic.opacity}`);
+					if (!acrylic.blur) fail(`${label}: ヘッダーのぼかしがない`);
+					if (acrylic.line) fail(`${label}: ヘッダーの下端に線がある`);
 				}
 				page.removeAllListeners('pageerror');
 				page.removeAllListeners('console');

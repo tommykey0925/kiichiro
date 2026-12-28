@@ -110,7 +110,11 @@
 	/* メニューの開閉中は六角形がそのまま見えるようにする */
 	.site-header:not(.over-menu) {
 		background-color: var(--brand-paper);
-		box-shadow: inset 0 -1px color-mix(in srgb, currentColor 12%, transparent);
+	}
+
+	/* 半透明の面では言語名を薄くせず、選択中の言語は下線で示す */
+	.site-header:not(.over-menu) :global(.locales a) {
+		opacity: 1;
 	}
 
 	@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
