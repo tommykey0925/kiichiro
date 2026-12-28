@@ -23,5 +23,57 @@ jobs:
       - run: pnpm check
       - run: pnpm test
       - run: pnpm build
-      - run: pnpm exec playwright-core install --with-deps --only-shell chromium
-      - run: pnpm test:visual
+      - run: pnpm exec playwright-core install --with-deps --only-shell chromium webkit
+      - run: pnpm test:visual --webkit
+
+  compare-webkit:
+    runs-on: macos-latest
+    timeout-minutes: 12
+    strategy:
+      matrix:
+        version: [before, after]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.version == 'before' && github.event.pull_request.base.sha || github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm exec playwright-core install webkit
+      - run: |
+          node --input-type=module <<'JS'
+          import { webkit, devices } from 'playwright-core';
+          import { preview } from 'vite';
+          const server = await preview({preview: {host:'127.0.0.1', port:4391, strictPort:true}});
+          const browser = await webkit.launch({headless:false});
+          try {
+            for (const colorScheme of ['dark','light']) {
+              const page = await browser.newPage({...devices['iPhone 13'], colorScheme, reducedMotion:'reduce', deviceScaleFactor:2});
+              await page.goto('http://127.0.0.1:4391/', {waitUntil:'networkidle'});
+              await page.evaluate(() => document.fonts.ready);
+              const y = await page.locator('h1').evaluate(el => Math.round(el.getBoundingClientRect().top));
+              for (const top of [y+200, y]) {
+                await page.evaluate(top => scrollTo({top,behavior:'instant'}),top);
+                await page.waitForTimeout(900);
+              }
+              await page.waitForFunction(() => document.querySelector('.site-header').getBoundingClientRect().top === 0);
+              console.log(colorScheme, await page.locator('.site-header').evaluate(el => {
+                const s=getComputedStyle(el); return [scrollY, s.backgroundColor, s.backdropFilter];
+              }));
+              await page.screenshot({path:`images/${colorScheme}.png`,clip:{x:0,y:0,width:390,height:184}});
+              await page.close();
+            }
+          } finally {
+            await browser.close();
+            await server.close();
+          }
+          JS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mac-${{ matrix.version }}
+          path: images/*.png
+          retention-days: 3

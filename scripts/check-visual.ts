@@ -13,7 +13,7 @@
 
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
-import { chromium, devices, type BrowserContextOptions, type Page } from 'playwright-core';
+import { chromium, devices, webkit, type BrowserContextOptions, type Page } from 'playwright-core';
 import { works } from '../src/lib/works.ts';
 
 const root = resolve(import.meta.dirname, '..');
@@ -49,7 +49,40 @@ function watchErrors(page: Page, label: string) {
 	page.on('console', (message) => message.type() === 'error' && fail(`${label}: console.error ${message.text()}`));
 }
 
+async function checkAcrylic(page: Page, label: string) {
+	const acrylic = await page.locator('.site-header').evaluate((el) => {
+		const style = getComputedStyle(el);
+		const ctx = document.createElement('canvas').getContext('2d')!;
+		ctx.fillStyle = style.backgroundColor;
+		ctx.fillRect(0, 0, 1, 1);
+		const alpha = ctx.getImageData(0, 0, 1, 1).data[3];
+		return {
+			transparency: Math.round((1 - alpha / 255) * 100),
+			blur: style.backdropFilter.includes('blur('),
+			line: style.boxShadow !== 'none' || style.borderBottomWidth !== '0px'
+		};
+	});
+	if (acrylic.transparency !== 72) fail(`${label}: ヘッダーの透明度が ${acrylic.transparency}%`);
+	if (!acrylic.blur) fail(`${label}: ヘッダーのぼかしがない`);
+	if (acrylic.line) fail(`${label}: ヘッダーの下端に線がある`);
+}
+
 try {
+	// Chromium の端末エミュレーションでは WebKit のメディアクエリの判定を検査できない。
+	if (process.argv.includes('--webkit')) {
+		const mobile = await webkit.launch();
+		try {
+			for (const colorScheme of ['light', 'dark'] as const) {
+				const page = await mobile.newPage({ ...phone, colorScheme });
+				await page.goto(base + '/', { waitUntil: 'networkidle' });
+				await checkAcrylic(page, `WebKit/${colorScheme}`);
+				await page.close();
+			}
+		} finally {
+			await mobile.close();
+		}
+	}
+
 	for (const [name, options] of Object.entries(viewports)) {
 		for (const colorScheme of ['light', 'dark'] as const) {
 			const context = await browser.newContext({ ...options, colorScheme });
@@ -66,23 +99,7 @@ try {
 				}));
 				if (layout.overflow > 0) fail(`${label}: 横スクロールが ${layout.overflow}px 出る`);
 				if (!layout.header) fail(`${label}: ヘッダーがない`);
-				else if (path === '/') {
-					const acrylic = await page.locator('.site-header').evaluate((el) => {
-						const style = getComputedStyle(el);
-						const ctx = document.createElement('canvas').getContext('2d')!;
-						ctx.fillStyle = style.backgroundColor;
-						ctx.fillRect(0, 0, 1, 1);
-						const alpha = ctx.getImageData(0, 0, 1, 1).data[3];
-						return {
-							transparency: Math.round((1 - alpha / 255) * 100),
-							blur: style.backdropFilter.includes('blur('),
-							line: style.boxShadow !== 'none' || style.borderBottomWidth !== '0px'
-						};
-					});
-					if (acrylic.transparency !== 72) fail(`${label}: ヘッダーの透明度が ${acrylic.transparency}%`);
-					if (!acrylic.blur) fail(`${label}: ヘッダーのぼかしがない`);
-					if (acrylic.line) fail(`${label}: ヘッダーの下端に線がある`);
-				}
+				else if (path === '/') await checkAcrylic(page, label);
 				page.removeAllListeners('pageerror');
 				page.removeAllListeners('console');
 			}
