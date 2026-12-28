@@ -36,6 +36,7 @@ pnpm check    # 型チェック
 pnpm test     # 3D の配置 (展示台の間隔・移動方向・キラキラの分布)・花畑の地形・蜂の飛び方を検証
 pnpm build    # build/ に静的サイトを出力
 pnpm test:visual  # build/ を headless Chromium で開き、横スクロール・ヘッダーの透け・メニュー・蜂の演出・動きを減らす設定を検査
+pnpm test:visual --webkit  # WebKit でもヘッダーの透けとぼかしを検査 (pnpm exec playwright-core install webkit)
 ```
 
 ## 複製したファイル

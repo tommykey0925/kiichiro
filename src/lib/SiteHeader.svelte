@@ -118,14 +118,22 @@
 	}
 
 	@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-		@media not all and (prefers-reduced-transparency: reduce) {
+		.site-header:not(.over-menu) {
+			background-color: var(--brand-acrylic);
+			text-shadow:
+				0 0 2px var(--brand-paper),
+				0 0 4px var(--brand-paper);
+			-webkit-backdrop-filter: blur(16px) saturate(140%);
+			backdrop-filter: blur(16px) saturate(140%);
+		}
+
+		/* 設定を判定できない WebKit でも透けるよう、明示的に減らす場合だけ上書きする */
+		@media (prefers-reduced-transparency: reduce) {
 			.site-header:not(.over-menu) {
-				background-color: var(--brand-acrylic);
-				text-shadow:
-					0 0 2px var(--brand-paper),
-					0 0 4px var(--brand-paper);
-				-webkit-backdrop-filter: blur(16px) saturate(140%);
-				backdrop-filter: blur(16px) saturate(140%);
+				background-color: var(--brand-paper);
+				text-shadow: none;
+				-webkit-backdrop-filter: none;
+				backdrop-filter: none;
 			}
 		}
 	}
