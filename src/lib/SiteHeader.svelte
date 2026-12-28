@@ -121,6 +121,9 @@
 		@media not all and (prefers-reduced-transparency: reduce) {
 			.site-header:not(.over-menu) {
 				background-color: var(--brand-acrylic);
+				text-shadow:
+					0 0 2px var(--brand-paper),
+					0 0 4px var(--brand-paper);
 				-webkit-backdrop-filter: blur(16px) saturate(140%);
 				backdrop-filter: blur(16px) saturate(140%);
 			}

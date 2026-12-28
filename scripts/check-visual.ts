@@ -74,12 +74,12 @@ try {
 						ctx.fillRect(0, 0, 1, 1);
 						const alpha = ctx.getImageData(0, 0, 1, 1).data[3];
 						return {
-							opacity: alpha / 255,
+							transparency: Math.round((1 - alpha / 255) * 100),
 							blur: style.backdropFilter.includes('blur('),
 							line: style.boxShadow !== 'none' || style.borderBottomWidth !== '0px'
 						};
 					});
-					if (acrylic.opacity <= 0 || acrylic.opacity > 0.65) fail(`${label}: ヘッダーの不透明度 ${acrylic.opacity}`);
+					if (acrylic.transparency !== 72) fail(`${label}: ヘッダーの透明度が ${acrylic.transparency}%`);
 					if (!acrylic.blur) fail(`${label}: ヘッダーのぼかしがない`);
 					if (acrylic.line) fail(`${label}: ヘッダーの下端に線がある`);
 				}

@@ -13,8 +13,8 @@
 
 :root {
 	--brand-paper: #f5eedd;
-	/* 墨色の文字とのコントラストはライトで黒の上が 6.19:1、ダークで白の上が 4.72:1 */
-	--brand-acrylic: color-mix(in srgb, var(--brand-paper) 64%, transparent);
+	/* 透明度 72%。文字の周りだけ紙色で明暗の差を保つ (ink/paper は上記参照) */
+	--brand-acrylic: color-mix(in srgb, var(--brand-paper) 28%, transparent);
 	/* 巣の部屋の中など、紙より一段濃い面 */
 	--brand-paper-2: #ece2c8;
 	--brand-surface: #fffaf0;
