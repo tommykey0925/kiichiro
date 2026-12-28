@@ -62,7 +62,7 @@ async function checkAcrylic(page: Page, label: string) {
 			line: style.boxShadow !== 'none' || style.borderBottomWidth !== '0px'
 		};
 	});
-	if (acrylic.transparency !== 72) fail(`${label}: ヘッダーの透明度が ${acrylic.transparency}%`);
+	if (acrylic.transparency !== 90) fail(`${label}: ヘッダーの透明度が ${acrylic.transparency}%`);
 	if (!acrylic.blur) fail(`${label}: ヘッダーのぼかしがない`);
 	if (acrylic.line) fail(`${label}: ヘッダーの下端に線がある`);
 }
